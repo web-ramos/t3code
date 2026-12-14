@@ -1,9 +1,11 @@
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopLifecycle from "../../app/DesktopLifecycle.ts";
+import * as DesktopState from "../../app/DesktopState.ts";
 import * as DesktopAppSettings from "../../settings/DesktopAppSettings.ts";
 import * as IpcChannels from "../channels.ts";
 import { makeIpcMethod, makeSyncIpcMethod } from "../DesktopIpc.ts";
@@ -28,6 +30,16 @@ export const setLocalEnvironmentEnabled = makeIpcMethod({
     if (change.changed) {
       yield* lifecycle.relaunch(`localEnvironmentEnabled=${enabled}`);
     }
+  }),
+});
+
+export const setLocalThreadsRunning = makeIpcMethod({
+  channel: IpcChannels.SET_LOCAL_THREADS_RUNNING_CHANNEL,
+  payload: Schema.Boolean,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.localEnvironment.setThreadsRunning")(function* (running) {
+    const state = yield* DesktopState.DesktopState;
+    yield* Ref.set(state.localThreadsRunning, running);
   }),
 });
 

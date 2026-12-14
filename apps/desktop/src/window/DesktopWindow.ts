@@ -940,7 +940,11 @@ export const make = Effect.gen(function* () {
       for (const popout of threadPopouts.values()) popout.destroy();
     };
     // A committed load replaces the page. A link that `will-navigate` cancels does not.
-    window.webContents.on("did-navigate", closeThreadPopouts);
+    // The new page reports its own running threads.
+    window.webContents.on("did-navigate", () => {
+      closeThreadPopouts();
+      runFork(Ref.set(desktopState.localThreadsRunning, false));
+    });
     const altMenuTap =
       environment.platform === "darwin"
         ? undefined
@@ -1015,8 +1019,14 @@ export const make = Effect.gen(function* () {
     window.on("move", scheduleBoundsPersist);
     window.on("maximize", scheduleBoundsPersist);
     window.on("unmaximize", scheduleBoundsPersist);
-    window.on("close", () => {
+    window.on("close", (event) => {
       runFork(flushBoundsPersist);
+      // Closing this window quits on Linux and Windows. Sending it through app quit lets
+      // before-quit ask once for every way out; File → Quit and Ctrl+Q destroy windows and never get here.
+      if (DesktopState.shouldConfirmQuit(desktopState, environment.platform)) {
+        event.preventDefault();
+        void runPromise(electronApp.quit);
+      }
     });
 
     if (environment.platform === "darwin") {

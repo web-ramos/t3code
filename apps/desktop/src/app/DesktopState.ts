@@ -18,6 +18,8 @@ export class DesktopState extends Context.Service<
   {
     readonly backendReady: Ref.Ref<boolean>;
     readonly quitting: Ref.Ref<boolean>;
+    // Pushed by the main window's page while a desktop-local thread runs; reset when that page navigates.
+    readonly localThreadsRunning: Ref.Ref<boolean>;
     // Set by DesktopUpdates.configure, which runs before the first backend start.
     readonly canInstallUpdates: Ref.Ref<boolean>;
     readonly primaryBackendStartup: SubscriptionRef.SubscriptionRef<PrimaryBackendStartup>;
@@ -28,9 +30,19 @@ export class DesktopState extends Context.Service<
 const make = Effect.all({
   backendReady: Ref.make(false),
   quitting: Ref.make(false),
+  localThreadsRunning: Ref.make(false),
   canInstallUpdates: Ref.make(false),
   primaryBackendStartup: SubscriptionRef.make<PrimaryBackendStartup>({ _tag: "Starting" }),
   databaseMigrationProgress: Ref.make<DatabaseMigrationProgress | null>(null),
 });
 
 export const layer = Layer.effect(DesktopState, make);
+
+/** macOS quits as before; its window close never quits. */
+export const shouldConfirmQuit = (
+  state: DesktopState["Service"],
+  platform: NodeJS.Platform,
+): boolean =>
+  platform !== "darwin" &&
+  Ref.getUnsafe(state.localThreadsRunning) &&
+  !Ref.getUnsafe(state.quitting);

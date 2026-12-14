@@ -170,8 +170,21 @@ export function createRunningThreadKeepAliveAtom<E>(input: {
   }).pipe(Atom.withLabel("web-running-thread-keep-alive"));
 }
 
+const localKeepAliveEnvironmentIdsAtom = createLocalKeepAliveEnvironmentIdsAtom(
+  environmentCatalog.catalogValueAtom,
+);
+
 export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
-  environmentIdsAtom: createLocalKeepAliveEnvironmentIdsAtom(environmentCatalog.catalogValueAtom),
+  environmentIdsAtom: localKeepAliveEnvironmentIdsAtom,
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
   stateAtom: environmentThreads.stateAtom,
 });
+
+/** Desktop asks before quitting while this holds: quitting stops these local backends. */
+export const localThreadRunningAtom = Atom.make((get) =>
+  get(localKeepAliveEnvironmentIdsAtom).some((environmentId) =>
+    get(environmentThreadShells.environmentThreadsAtom(environmentId)).some((thread) =>
+      isRunning(thread.status),
+    ),
+  ),
+).pipe(Atom.withLabel("web-local-thread-running"));
